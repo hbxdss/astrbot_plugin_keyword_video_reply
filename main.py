@@ -5,7 +5,8 @@
 2. 命中第一条规则即停止匹配，同一条消息只处理一次，机器人自己发的消息不触发；
 3. 优先用 OpenList 返回的 raw_url 直链发送（Video.fromURL），直链不可用/需认证时
    下载到临时目录再用 Video.fromFileSystem 发送，发送后清理临时文件；
-4. 认证同时支持 Token 与账号密码：只填账号密码时自动登录换取 Token，Token 优先级更高；
+4. 认证同时支持 Token 与账号密码，也支持完全匿名的 OpenList：只填账号密码时
+   自动登录换取 Token，Token 优先级更高；一个凭据都不填则不带 Authorization 头请求；
 5. 按 QQ 官方机器人视频大小限制主动降级：≤30MB 正常发送，30~200MB 改为发下载链接，
    >200MB 直接拦截且不下载；
 6. 所有 OpenList 地址、账号、密码、Token 均从 WebUI 配置读取，代码中不硬编码。
@@ -28,7 +29,7 @@ from astrbot.api.message_components import Plain, Video
 from astrbot.api.star import Context, Star, register
 
 PLUGIN_NAME = "astrbot_plugin_keyword_video_reply"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.0.1"
 
 # QQ 官方机器人视频限制（MB），可在配置中覆盖
 DEFAULT_SOFT_LIMIT_MB = 30
@@ -628,8 +629,16 @@ class KeywordVideoReplyStar(Star):
             )
         return self._session
 
+    def _has_credentials(self) -> bool:
+        """是否配置了可用凭据（Token 或完整的账号密码）。"""
+        if self._get_str("openlist_token"):
+            return True
+        username = self._get_str("openlist_username")
+        password = self._get("openlist_password", "")
+        return bool(username and str(password or ""))
+
     async def _ensure_token(self, force_refresh: bool = False) -> str:
-        """Token 优先；只有账号密码时自动登录换取 Token，并在鉴权失效时刷新。"""
+        """Token 优先；只有账号密码时自动登录换取 Token；都没配则按匿名访问。"""
         static_token = self._get_str("openlist_token")
         if not force_refresh:
             if static_token:
@@ -652,8 +661,12 @@ class KeywordVideoReplyStar(Star):
                 if static_token:
                     # 无法刷新时退回配置里的 Token，交给调用方处理 401
                     return static_token
+                if not username and not password:
+                    # 一个凭据都没填：按匿名访问，不发送 Authorization 头
+                    return ""
                 raise OpenListError(
-                    "未配置任何认证信息", "未配置 OpenList Token 或账号密码"
+                    "账号或密码填写不完整",
+                    "OpenList 用户名和密码需要同时填写（或改用 Token / 留空走匿名访问）",
                 )
 
             self._token = await self._login(username, password)
@@ -705,7 +718,10 @@ class KeywordVideoReplyStar(Star):
         url = self._api_url(endpoint)
         token = await self._ensure_token()
         session = await self._get_session()
-        headers = {"Authorization": token, "Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json"}
+        if token:
+            # 匿名访问时不带 Authorization 头，避免空头部被 OpenList 判定为鉴权失败
+            headers["Authorization"] = token
         timeout = aiohttp.ClientTimeout(total=30, sock_connect=10)
 
         try:
@@ -719,6 +735,12 @@ class KeywordVideoReplyStar(Star):
                 allow_redirects=False,
             ) as resp:
                 if resp.status in (401, 403) and retry:
+                    if not self._has_credentials():
+                        # 匿名访问被拒：没有可用的凭据可刷新，直接给出可操作提示
+                        raise OpenListError(
+                            f"匿名访问被拒绝：HTTP {resp.status} {url}",
+                            "该 OpenList 需要登录才能访问，请填写 Token 或账号密码",
+                        )
                     logger.info(f"[{PLUGIN_NAME}] OpenList 鉴权失败，尝试刷新 Token 后重试")
                     await self._ensure_token(force_refresh=True)
                     return await self._api_request(
@@ -756,6 +778,8 @@ class KeywordVideoReplyStar(Star):
     @staticmethod
     def _friendly_api_message(message: str) -> str:
         lowered = message.lower()
+        if "guest user is disabled" in lowered or "login please" in lowered:
+            return "该 OpenList 不允许匿名访问，请填写 Token 或账号密码"
         if "not found" in lowered or "不存在" in message:
             return "视频文件不存在，请检查 video_path"
         if "password" in lowered:
