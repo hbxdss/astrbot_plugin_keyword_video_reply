@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# 仓库与依赖
+.git/
+.gitmodules
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# 运行时产物
+data/
+temp/
+tmp/
+*.log
+*.mp4
+*.m4v
+*.mov
+*.mkv
+*.part
+*.tmp
+
+# 编辑器与系统
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini

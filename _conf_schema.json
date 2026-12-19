@@ -1,0 +1,164 @@
+{
+  "keywords": {
+    "type": "list",
+    "description": "触发关键词",
+    "default": [
+      "来点视频"
+    ],
+    "hint": "消息中包含（或完全等于，取决于匹配模式）其中任意一个关键词时触发；多条关键词按配置顺序依次判断。",
+    "obvious_hint": true
+  },
+  "match_mode": {
+    "type": "string",
+    "description": "关键词匹配模式",
+    "default": "contains",
+    "options": [
+      "contains",
+      "exact",
+      "both"
+    ],
+    "labels": [
+      "包含匹配",
+      "精确匹配",
+      "两者都启用"
+    ],
+    "subtitles": [
+      "消息里出现关键词即触发",
+      "消息内容与关键词完全一致才触发",
+      "包含或精确任一命中即触发"
+    ]
+  },
+  "reply_text": {
+    "type": "text",
+    "description": "固定回复文字",
+    "default": "这就把视频发给你，稍等一下～",
+    "hint": "命中关键词后先/后发送的文字，留空则只发视频。"
+  },
+  "send_order": {
+    "type": "string",
+    "description": "发送顺序",
+    "default": "text_first",
+    "options": [
+      "text_first",
+      "video_first"
+    ],
+    "labels": [
+      "先文字后视频",
+      "先视频后文字"
+    ],
+    "subtitles": [
+      "先发 reply_text，再发视频",
+      "先发视频，再发 reply_text"
+    ]
+  },
+  "video_path": {
+    "type": "string",
+    "description": "OpenList 中的视频路径",
+    "default": "/movies/demo.mp4",
+    "hint": "OpenList 里的绝对路径，例如 /movies/demo.mp4，必须以 / 开头。",
+    "obvious_hint": true
+  },
+  "rules": {
+    "type": "template_list",
+    "description": "多规则（按列表顺序匹配，命中第一条即停止）",
+    "default": [],
+    "hint": "需要多个关键词对应不同视频时在这里配置。列表非空时优先使用本列表，并按顺序匹配；留空则使用上方的单规则配置。",
+    "templates": {
+      "keyword_video": {
+        "name": "关键词视频规则",
+        "display_item": "keyword",
+        "items": {
+          "keyword": {
+            "type": "string",
+            "description": "关键词",
+            "default": ""
+          },
+          "reply_text": {
+            "type": "text",
+            "description": "固定回复文字",
+            "default": "",
+            "hint": "留空则沿用上方全局的固定回复文字。"
+          },
+          "video_path": {
+            "type": "string",
+            "description": "OpenList 视频路径",
+            "default": "",
+            "hint": "留空则沿用上方全局的视频路径。"
+          }
+        }
+      }
+    }
+  },
+  "openlist_base_url": {
+    "type": "string",
+    "description": "OpenList 地址（插件访问 API 用）",
+    "default": "http://127.0.0.1:5244",
+    "hint": "填插件所在机器能访问到的 OpenList 地址，可带端口，不需要结尾斜杠。",
+    "obvious_hint": true
+  },
+  "public_openlist_url": {
+    "type": "string",
+    "description": "OpenList 公网地址（可选）",
+    "default": "",
+    "hint": "API 地址在内网、但对外链接是公网域名时填写，例如 https://pan.example.com。插件会把直链和下载链接里的内网地址替换成这个地址；留空则直接使用 API 返回的地址。"
+  },
+  "openlist_token": {
+    "type": "string",
+    "description": "OpenList Token",
+    "default": "",
+    "secret": true,
+    "hint": "可选，优先级高于账号密码。在 OpenList 的「个人资料 - 令牌」中获取，或调用 /api/auth/login 得到。"
+  },
+  "openlist_username": {
+    "type": "string",
+    "description": "OpenList 用户名",
+    "default": "",
+    "hint": "不填 Token 时使用账号密码自动登录换取 Token。"
+  },
+  "openlist_password": {
+    "type": "string",
+    "description": "OpenList 密码",
+    "default": "",
+    "secret": true
+  },
+  "download_timeout": {
+    "type": "int",
+    "description": "下载超时（秒）",
+    "default": 60,
+    "hint": "直链不可用时插件下载视频的总超时时间，大文件建议调大。"
+  },
+  "verify_direct_url": {
+    "type": "bool",
+    "description": "发送前探测直链可用性",
+    "default": true,
+    "hint": "开启后会先用 Range 请求拉 1 个字节，确认直链可访问并顺便获取真实大小；关闭可省一次请求，但直链失效时会直接落到平台侧报错。"
+  },
+  "qq_soft_limit_mb": {
+    "type": "int",
+    "description": "QQ 视频软限制（MB）",
+    "default": 30,
+    "hint": "不超过该大小才发视频；超过则主动降级为「下载链接 + 文字提示」。",
+    "slider": {
+      "min": 1,
+      "max": 200,
+      "step": 1
+    }
+  },
+  "qq_hard_limit_mb": {
+    "type": "int",
+    "description": "QQ 视频硬限制（MB）",
+    "default": 200,
+    "hint": "超过该大小直接拦截，不下载也不发送，仅提示「文件过大，无法发送」。",
+    "slider": {
+      "min": 1,
+      "max": 400,
+      "step": 1
+    }
+  },
+  "temp_dir": {
+    "type": "string",
+    "description": "临时下载目录（可选）",
+    "default": "",
+    "hint": "留空则使用系统临时目录下的 astrbot_plugin_keyword_video_reply 子目录。使用 aiocqhttp 等需要共享文件系统的适配器时，建议指向与协议端共享的目录。"
+  }
+}
