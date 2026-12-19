@@ -1,6 +1,6 @@
 name: astrbot_plugin_keyword_video_reply
 author: hbxdss
-version: "1.0.0"
+version: "1.0.1"
 desc: 关键词触发固定文字并发送 OpenList 视频，支持顺序配置与大小降级
 display_name: 关键词视频回复
 short_desc: 一条消息同时回固定文字 + OpenList 视频，自动处理 QQ 视频大小限制
